@@ -3,16 +3,23 @@
 namespace App\Outreach;
 
 use App\Models\Wedding;
+use App\Models\Setting;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Per-wedding outreach configuration: safe defaults, overlaid with facts the
- * wedding record already holds, overlaid with what the couple saved.
+ * Outreach configuration for one wedding, built in layers:
+ *   defaults -> platform settings (super admin) -> wedding record -> wedding overrides.
  *
- * Swahili is the default language for every channel. Secrets (API keys,
- * tokens) live separately in the encrypted `outreach_secrets` column and fall
- * back to platform-wide values in config/outreach.php.
+ * The platform owns everything that touches a provider account: the AI model,
+ * the shared WhatsApp/SMS/voice number, credentials, pledge and compliance
+ * rules. A wedding may only change TENANT_KEYS: on/off, its own details and
+ * FAQs, the committee name, default language and message templates.
+ *
+ * Credentials live only at platform level, encrypted in `settings`, and fall
+ * back to config/outreach.php (.env).
  */
 class OutreachConfig
 {
@@ -20,11 +27,29 @@ class OutreachConfig
     public const MESSAGING_PROVIDERS = ['whatsapp_cloud', 'twilio_whatsapp', 'sms'];
     public const LANGUAGES = ['sw', 'en'];
 
-    public function __construct(public readonly array $data, private readonly array $secrets = [])
+    /** The only parts of the configuration a wedding may set. */
+    public const TENANT_KEYS = ['enabled', 'wedding', 'branding.org_name', 'branding.language', 'message_templates'];
+
+    /** Per-wedding keys the platform configuration must not carry. */
+    private const WEDDING_ONLY_KEYS = ['enabled', 'wedding', 'branding.org_name'];
+
+    public const SECRET_KEYS = [
+        'anthropic_api_key', 'openai_api_key', 'azure_openai_api_key', 'self_hosted_api_key',
+        'whatsapp_token', 'whatsapp_app_secret', 'whatsapp_verify_token', 'twilio_sid', 'twilio_token', 'tts_api_key',
+        'clickpesa_client_id', 'clickpesa_api_key', 'clickpesa_checksum_key',
+    ];
+
+    public function __construct(public readonly array $data)
     {
     }
 
     public static function for(Wedding $wedding): self
+    {
+        return new self(self::merge(self::baseFor($wedding), self::tenantPart($wedding->outreach_config ?? [])));
+    }
+
+    /** Everything except the wedding's own overrides; what an override is compared against. */
+    public static function baseFor(Wedding $wedding): array
     {
         $fromWedding = ['wedding' => array_filter([
             'couple_names' => $wedding->coupleNames(),
@@ -32,9 +57,67 @@ class OutreachConfig
             'venue_name' => $wedding->venue_name ?? null,
         ])];
 
-        $data = self::merge(self::merge(self::defaults(), $fromWedding), $wedding->outreach_config ?? []);
+        return self::merge(self::platformBase(), $fromWedding);
+    }
 
-        return new self($data, $wedding->outreach_secrets ?? []);
+    /** Defaults overlaid with the super admin's platform settings. */
+    public static function platformBase(): array
+    {
+        return self::merge(self::defaults(), self::platform());
+    }
+
+    public static function tenantPart(array $config): array
+    {
+        $out = [];
+        foreach (self::TENANT_KEYS as $key) {
+            if (Arr::has($config, $key)) {
+                Arr::set($out, $key, Arr::get($config, $key));
+            }
+        }
+
+        return $out;
+    }
+
+    public static function platformPart(array $config): array
+    {
+        return Arr::except($config, self::WEDDING_ONLY_KEYS);
+    }
+
+    /** Platform overrides saved by the super admin (only what differs from the defaults). */
+    public static function platform(): array
+    {
+        return self::platformPart(json_decode((string) Setting::get('outreach_platform'), true) ?: []);
+    }
+
+    public static function savePlatform(array $config): void
+    {
+        $over = self::diff(self::defaults(), self::platformPart($config));
+        Setting::set('outreach_platform', json_encode($over, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    /** @return array<string, string> */
+    public static function platformSecrets(): array
+    {
+        $raw = Setting::get('outreach_secrets');
+        if (! $raw) {
+            return [];
+        }
+        try {
+            return json_decode(Crypt::decryptString($raw), true) ?: [];
+        } catch (DecryptException) {
+            return []; // APP_KEY changed: credentials must be entered again
+        }
+    }
+
+    public static function savePlatformSecrets(array $secrets): void
+    {
+        $secrets = array_intersect_key(array_filter($secrets, fn ($v) => $v !== null && $v !== ''), array_flip(self::SECRET_KEYS));
+        Setting::set('outreach_secrets', Crypt::encryptString(json_encode($secrets)));
+    }
+
+    public static function platformSecret(string $key): ?string
+    {
+        return (self::platformSecrets()[$key] ?? null) ?: config("outreach.secrets.$key");
     }
 
     /** Recursive merge where lists (faqs, keywords, hints) are replaced, not appended. */
@@ -76,7 +159,7 @@ class OutreachConfig
 
     public function secret(string $key): ?string
     {
-        return ($this->secrets[$key] ?? null) ?: config("outreach.secrets.$key");
+        return self::platformSecret($key);
     }
 
     public function language(?string $override = null): string

@@ -167,4 +167,37 @@ class WhatsAppFlowTest extends TestCase
 
         Http::assertSent(fn ($r) => str_contains($r->url(), 'api.twilio.com') && $r['To'] === 'whatsapp:+255712345678' && str_contains($r['Body'], '1. Wiki hii'));
     }
+
+    public function test_shared_number_routes_each_reply_to_the_wedding_that_contacted_that_phone(): void
+    {
+        $first = $this->makeWedding();
+        $second = $this->makeWedding(['branding' => ['org_name' => 'Kamati ya Zawadi']]);
+        $inFirst = $this->makePledge($first);
+        $inSecond = $this->makePledge($second);                                          // same guest pledged to both
+        $onlySecond = $this->makePledge($second, 0, 0, ['pledger_name' => 'Neema', 'pledger_phone' => '0754 000 111']);
+
+        app(MessagingAgent::class)->start($inFirst, 'initial');
+        $this->travel(5)->minutes();
+        app(MessagingAgent::class)->start($inSecond, 'initial');
+
+        $this->llmReplies[] = json_encode(['reply_text' => 'Sawa, asante!', 'intent' => 'other']);
+        $this->postWhatsApp('255712345678', ['type' => 'text', 'text' => ['body' => 'Asante']], 'wamid.shared1')->assertOk();
+        $this->assertStringContainsString('Kamati ya Zawadi', $this->llmCalls[0]['system'], 'The AI answers with the second wedding\'s data.');
+        $this->assertSame(1, $inSecond->conversations()->sole()->turns()->where('role', 'guest')->count());
+        $this->assertSame(0, $inFirst->conversations()->sole()->turns()->where('role', 'guest')->count());
+
+        $this->llmReplies[] = json_encode(['reply_text' => 'Karibu!', 'intent' => 'other']);
+        $this->postWhatsApp('255754000111', ['type' => 'text', 'text' => ['body' => 'Habari']], 'wamid.shared2')->assertOk();
+        $this->assertSame($second->id, $onlySecond->conversations()->sole()->wedding_id);
+
+        $this->postWhatsApp('255799999999', ['type' => 'text', 'text' => ['body' => 'Mimi ni nani?']], 'wamid.shared3')->assertOk();
+        $this->assertCount(2, $this->llmCalls, 'Unknown numbers are acknowledged and ignored.');
+    }
+
+    public function test_inbound_with_a_bad_signature_is_refused(): void
+    {
+        $this->makeWedding();
+        $body = json_encode(['entry' => []]);
+        $this->call('POST', '/webhooks/whatsapp', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => 'sha256=bad'], $body)->assertForbidden();
+    }
 }

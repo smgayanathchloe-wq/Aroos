@@ -56,25 +56,10 @@
         </div>
     </div>
 
-    {{-- WhatsApp --}}
+    {{-- WhatsApp, AI model, voice and ClickPesa credentials for outreach live on their own page --}}
     <div class="card p-6">
-        <h2 class="font-serif text-xl text-inktext mb-1">WhatsApp & Messaging</h2>
-        <p class="text-xs text-muted mb-5">Optional: Send messages via WhatsApp for better engagement.</p>
-        <div class="grid md:grid-cols-2 gap-4">
-            <div class="flex items-end">
-                <label class="flex items-center cursor-pointer">
-                    <input type="checkbox" name="whatsapp_enabled" value="1" {{ ($settings['whatsapp_enabled'] ?? false) ? 'checked' : '' }} class="mr-2">
-                    <span class="text-sm text-inktext">Enable WhatsApp Messaging</span>
-                </label>
-            </div>
-            <div>
-                <label class="text-xs text-muted block mb-1.5">Provider</label>
-                <select name="whatsapp_provider" class="lux-input">
-                    <option value="twilio" @selected(($settings['whatsapp_provider'] ?? 'twilio') === 'twilio')>Twilio WhatsApp</option>
-                    <option value="clickpesa" @selected(($settings['whatsapp_provider'] ?? '') === 'clickpesa')>ClickPesa WhatsApp</option>
-                </select>
-            </div>
-        </div>
+        <h2 class="font-serif text-xl text-inktext mb-1">WhatsApp, AI model & ClickPesa</h2>
+        <p class="text-xs text-muted">Configured once for all weddings under <a href="{{ route('admin.outreach') }}" class="text-gold hover:underline">AI Outreach</a>: the shared WhatsApp/call number, Meta and Twilio tokens, the AI model and the ClickPesa keys used for pledge payments.</p>
     </div>
 
     {{-- Mobile Money --}}

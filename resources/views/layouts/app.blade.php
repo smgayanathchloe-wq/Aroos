@@ -70,6 +70,7 @@
                 <a href="{{ route('admin.packages.index') }}" class="block text-xs mb-1.5" style="color: {{ request()->routeIs('admin.packages*') ? '#C9AB7C' : '#8A7E6F' }};">📦 Packages</a>
                 <a href="{{ route('admin.marketplace.index') }}" class="block text-xs mb-1.5" style="color: {{ request()->routeIs('admin.marketplace*') ? '#C9AB7C' : '#8A7E6F' }};">🏪 Marketplace admin</a>
                 <a href="{{ route('admin.settings') }}" class="block text-xs mb-1.5" style="color: {{ request()->routeIs('admin.settings*') ? '#C9AB7C' : '#8A7E6F' }};">🔧 Gateways & Payments</a>
+                <a href="{{ route('admin.outreach') }}" class="block text-xs mb-1.5" style="color: {{ request()->routeIs('admin.outreach*') ? '#C9AB7C' : '#8A7E6F' }};">🤖 AI Outreach</a>
                 <a href="{{ route('admin.requests') }}" class="block text-xs mb-3" style="color: {{ request()->routeIs('admin.requests*') ? '#C9AB7C' : '#8A7E6F' }};">📥 Requests</a>
             @endif
             <div class="flex items-center justify-between">

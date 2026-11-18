@@ -2,36 +2,29 @@
 
 namespace App\Outreach;
 
+use App\Models\Pledge;
 use App\Models\Wedding;
 
-/** Finds the tenant an inbound webhook belongs to, from the number it was sent to. */
+/**
+ * Finds the tenant an inbound message belongs to. Every wedding shares the
+ * platform number, so the sender decides: the wedding whose outreach contacted
+ * that phone most recently. A phone never contacted falls back to the newest
+ * pledge carrying it.
+ */
 class WeddingLocator
 {
-    public function byWhatsAppPhoneNumberId(?string $phoneNumberId): ?Wedding
+    public function bySender(?string $from): ?Wedding
     {
-        return $phoneNumberId ? $this->first(fn (OutreachConfig $c) => (string) $c->get('messaging.phone_number_id') === $phoneNumberId) : null;
-    }
-
-    public function byNumber(?string $digits): ?Wedding
-    {
-        if (! $digits) {
+        if (! $from) {
             return null;
         }
+        $cc = (string) OutreachConfig::platformBase()['compliance']['country_code'];
+        $matches = fn ($query) => $query->whereNotNull('pledger_phone')->where('status', '!=', 'cancelled')->cursor()
+            ->first(fn (Pledge $p) => Phone::normalize($p->pledger_phone, $cc) === $from);
 
-        return $this->first(fn (OutreachConfig $c) => in_array($digits, array_filter([
-            Phone::normalize($c->get('branding.whatsapp_number'), $c->get('compliance.country_code', '255')),
-            Phone::normalize($c->get('branding.caller_id'), $c->get('compliance.country_code', '255')),
-        ]), true));
-    }
+        $pledge = $matches(Pledge::whereNotNull('last_contacted_at')->orderByDesc('last_contacted_at')->orderByDesc('id'))
+            ?? $matches(Pledge::whereNull('last_contacted_at')->orderByDesc('id'));
 
-    private function first(callable $match): ?Wedding
-    {
-        foreach (Wedding::whereNotNull('outreach_config')->cursor() as $wedding) {
-            if ($match($wedding->outreach())) {
-                return $wedding;
-            }
-        }
-
-        return null;
+        return $pledge?->wedding;
     }
 }

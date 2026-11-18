@@ -6,40 +6,61 @@
 <h1 class="font-serif text-3xl mb-6">AI Outreach Settings</h1>
 @include('outreach._tabs')
 
-<div class="grid xl:grid-cols-2 gap-6">
-    <div class="space-y-6">
-        <form method="POST" action="{{ route('outreach.settings.update', $wedding) }}" class="card p-5">
-            @csrf @method('PUT')
-            <p class="eyebrow mb-1">Configuration</p>
-            <p class="text-xs text-muted mb-3">Every wedding detail, the assistant's name and language (<code>sw</code> by default), AI and messaging providers, pledge rules, calling hours, opt-out words, FAQs (<code>wedding.extra_faqs</code>) and message templates (<code>message_templates.sw</code> / <code>.en</code>). Placeholders such as <code>@{{guest_name}}</code> are filled per guest. Set <code>"enabled": true</code> to start.</p>
-            <textarea name="config" rows="40" spellcheck="false" class="lux-input w-full font-mono text-xs" aria-label="Configuration JSON">{{ old('config', $configJson) }}</textarea>
-            <button class="btn-gold mt-3">Save configuration</button>
-        </form>
+@php $faqs = old('faqs', $config->get('wedding.extra_faqs', [])); @endphp
 
-        <form method="POST" action="{{ route('outreach.secrets.update', $wedding) }}" class="card p-5" autocomplete="off">
-            @csrf @method('PUT')
-            <p class="eyebrow mb-1">Credentials</p>
-            <p class="text-xs text-muted mb-4">Stored encrypted and never shown again. Leave a field blank to keep its value; empty values fall back to the platform's accounts.</p>
+<div class="grid xl:grid-cols-2 gap-6">
+    <form method="POST" action="{{ route('outreach.settings.update', $wedding) }}" class="space-y-6">
+        @csrf @method('PUT')
+
+        <div class="card p-5 space-y-3">
+            <p class="eyebrow">This wedding</p>
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $config->get('enabled')))> Outreach is on for this wedding</label>
             <div class="grid md:grid-cols-2 gap-3">
-                @foreach($secretKeys as $key)
-                    <label class="text-xs text-muted">
-                        {{ str_replace('_', ' ', $key) }} @if(in_array($key, $secretsSet, true))<span class="text-gold">· set</span>@endif
-                        <input type="password" name="{{ $key }}" class="lux-input w-full mt-1" autocomplete="new-password">
-                        @if(in_array($key, $secretsSet, true))<span class="flex items-center gap-1 mt-1"><input type="checkbox" name="clear_{{ $key }}" value="1"> clear</span>@endif
-                    </label>
+                <label class="text-xs text-muted">Committee name (used as @{{org_name}})<input name="org_name" value="{{ old('org_name', $config->get('branding.org_name')) }}" class="lux-input mt-1" placeholder="Kamati ya Harusi ya ..."></label>
+                <label class="text-xs text-muted">Default language
+                    <select name="language" class="lux-input mt-1">
+                        @foreach(['sw' => 'Kiswahili', 'en' => 'English'] as $code => $label)<option value="{{ $code }}" @selected(old('language', $config->language()) === $code)>{{ $label }}</option>@endforeach
+                    </select>
+                </label>
+            </div>
+            <p class="text-xs text-muted">The AI model, the WhatsApp/SMS/call number, calling hours and follow-up rules are set by the platform administrator for all weddings.</p>
+        </div>
+
+        <div class="card p-5 space-y-3">
+            <p class="eyebrow">What the assistant can tell guests</p>
+            <div class="grid md:grid-cols-2 gap-3">
+                @foreach($weddingFields as $field => $label)
+                    <label class="text-xs text-muted">{{ $label }}<input name="wedding[{{ $field }}]" value="{{ old("wedding.$field", $config->get("wedding.$field")) }}" class="lux-input mt-1"></label>
                 @endforeach
             </div>
-            <button class="btn-gold mt-4">Save credentials</button>
-        </form>
+            <p class="text-xs text-muted pt-2">Questions and answers</p>
+            @foreach(array_merge(array_values($faqs), array_fill(0, 3, ['q' => '', 'a' => ''])) as $i => $faq)
+                <div class="grid md:grid-cols-2 gap-2">
+                    <input name="faqs[{{ $i }}][q]" value="{{ $faq['q'] ?? '' }}" placeholder="Question, e.g. Kuna maegesho?" class="lux-input" aria-label="Question {{ $i + 1 }}">
+                    <input name="faqs[{{ $i }}][a]" value="{{ $faq['a'] ?? '' }}" placeholder="Answer" class="lux-input" aria-label="Answer {{ $i + 1 }}">
+                </div>
+            @endforeach
+        </div>
 
         <div class="card p-5">
-            <p class="eyebrow mb-2">Webhook URLs to register with providers</p>
-            @foreach($webhooks as $label => $url)
-                <p class="text-xs mb-1"><span class="text-muted">{{ $label }}:</span> <code>{{ $url }}</code></p>
+            <p class="eyebrow mb-1">Message templates</p>
+            <p class="text-xs text-muted mb-3">Placeholders such as <code>@{{guest_name}}</code>, <code>@{{pledge_amount}}</code>, <code>@{{remaining_amount}}</code>, <code>@{{couple_names}}</code>, <code>@{{wedding_date}}</code>, <code>@{{promised_date}}</code> are filled per guest. Empty a box to go back to the standard text.</p>
+            @foreach(['sw' => 'Kiswahili', 'en' => 'English'] as $lang => $label)
+                <details class="mt-2" @if($lang === $config->language()) open @endif>
+                    <summary class="text-sm font-medium cursor-pointer">{{ $label }}</summary>
+                    <div class="space-y-2 mt-3">
+                        @foreach($templateKeys as $key)
+                            <label class="block text-[11px] uppercase tracking-wide text-muted">{{ str_replace('_', ' ', $key) }}
+                                <textarea name="templates[{{ $lang }}][{{ $key }}]" rows="{{ str_starts_with($key, 'btn_') ? 1 : 2 }}" class="lux-input mt-1 w-full normal-case tracking-normal text-sm">{{ old("templates.$lang.$key", $config->template($key, $lang)) }}</textarea>
+                            </label>
+                        @endforeach
+                    </div>
+                </details>
             @endforeach
-            <p class="text-xs text-muted mt-2">Voice call URLs are generated per call. Point the Twilio number's messaging webhook at the Twilio URL.</p>
         </div>
-    </div>
+
+        <button class="btn-gold">Save settings</button>
+    </form>
 
     <div class="space-y-6">
         <div class="card p-5">
@@ -50,11 +71,7 @@
             @endforeach
         </div>
         <details class="card p-5">
-            <summary class="eyebrow cursor-pointer">Voice agent system prompt (rendered)</summary>
-            <pre class="text-xs whitespace-pre-wrap mt-3">{{ $voicePrompt }}</pre>
-        </details>
-        <details class="card p-5">
-            <summary class="eyebrow cursor-pointer">WhatsApp agent system prompt (rendered)</summary>
+            <summary class="eyebrow cursor-pointer">What the assistant is told (rendered)</summary>
             <pre class="text-xs whitespace-pre-wrap mt-3">{{ $messagingPrompt }}</pre>
         </details>
     </div>

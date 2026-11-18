@@ -8,7 +8,7 @@
     <h1 class="font-serif text-3xl mt-1">AI Pledge Outreach</h1>
     <p class="text-sm text-muted mt-2 max-w-2xl">{{ $config->get('branding.assistant_name') }} contacts pledgers on WhatsApp, SMS or by phone in {{ $config->language() === 'sw' ? 'Kiswahili' : 'English' }}, asks when they expect to complete their pledge, answers questions about the wedding, and records every answer here.</p>
     @unless($config->get('enabled'))
-        <p class="text-sm mt-3 text-red-400">Outreach is switched off. Turn it on in <a class="underline" href="{{ route('outreach.settings', $wedding) }}">Settings</a> (<code>"enabled": true</code>) after adding credentials.</p>
+        <p class="text-sm mt-3 text-red-400">Outreach is switched off. Turn it on in <a class="underline" href="{{ route('outreach.settings', $wedding) }}">Settings</a>.</p>
     @endunless
 </div>
 

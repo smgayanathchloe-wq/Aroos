@@ -4,6 +4,7 @@ use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PledgeReportController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\Admin\PlatformOutreachController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CheckinController;
@@ -96,6 +97,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/settings', [AdminController::class, 'settings'])->name('admin.settings');
         Route::post('/settings', [AdminController::class, 'saveSettings'])->name('admin.settings.save');
         Route::post('/settings/test-sms', [AdminController::class, 'testSms'])->name('admin.settings.test-sms');
+        Route::get('/outreach', [PlatformOutreachController::class, 'show'])->name('admin.outreach');
+        Route::put('/outreach', [PlatformOutreachController::class, 'update'])->name('admin.outreach.update');
+        Route::put('/outreach/secrets', [PlatformOutreachController::class, 'updateSecrets'])->name('admin.outreach.secrets');
         Route::get('/requests', [AdminController::class, 'requests'])->name('admin.requests');
         Route::put('/requests/{contactRequest}', [AdminController::class, 'updateRequest'])->name('admin.requests.update');
 
@@ -326,7 +330,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/outreach/consent', [OutreachController::class, 'consent'])->name('outreach.consent');
         Route::get('/outreach/settings', [OutreachController::class, 'settings'])->name('outreach.settings');
         Route::put('/outreach/settings', [OutreachController::class, 'updateSettings'])->name('outreach.settings.update');
-        Route::put('/outreach/secrets', [OutreachController::class, 'updateSecrets'])->name('outreach.secrets.update');
         Route::get('/outreach/conversations', [OutreachController::class, 'conversations'])->name('outreach.conversations');
         Route::get('/outreach/conversations/{conversation}', [OutreachController::class, 'conversation'])->name('outreach.conversation');
         Route::get('/outreach/follow-ups', [OutreachController::class, 'followUps'])->name('outreach.followups');

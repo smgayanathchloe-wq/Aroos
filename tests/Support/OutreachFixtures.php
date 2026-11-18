@@ -18,9 +18,26 @@ trait OutreachFixtures
     /** System prompts / message lists the fake model received. */
     protected array $llmCalls = [];
 
+    /**
+     * A wedding with outreach on. Provider settings and credentials go to the
+     * platform (super admin) layer, as in production; the rest to the wedding.
+     */
     protected function makeWedding(array $config = [], array $secrets = []): Wedding
     {
         $user = User::create(['name' => 'Owner', 'email' => uniqid().'@example.com', 'password' => bcrypt('p')]);
+        $config = OutreachConfig::merge([
+            'enabled' => true,
+            'branding' => ['org_name' => 'Kamati ya Harusi ya Asha na Juma', 'whatsapp_number' => '+255700000001', 'caller_id' => '+255700000001'],
+            'wedding' => ['venue_name' => 'Ukumbi wa Mlimani', 'contact_person_name' => 'Mama Neema', 'dress_code' => 'Vazi rasmi'],
+            'messaging' => ['provider' => 'whatsapp_cloud', 'phone_number_id' => 'PNID1'],
+            'compliance' => ['calling_hours_start' => '00:00', 'calling_hours_end' => '23:59'],
+        ], $config);
+
+        OutreachConfig::savePlatform($config);
+        OutreachConfig::savePlatformSecrets($secrets + [
+            'whatsapp_token' => 'wa-token', 'whatsapp_app_secret' => 'wa-secret',
+            'twilio_sid' => 'AC123', 'twilio_token' => 'tw-token', 'anthropic_api_key' => 'sk-test',
+        ]);
 
         return Wedding::create([
             'user_id' => $user->id,
@@ -28,17 +45,7 @@ trait OutreachFixtures
             'partner_b' => 'Juma',
             'currency' => 'TZS',
             'wedding_date' => now()->addDays(60)->toDateString(),
-            'outreach_config' => OutreachConfig::merge([
-                'enabled' => true,
-                'branding' => ['org_name' => 'Kamati ya Harusi ya Asha na Juma', 'whatsapp_number' => '+255700000001', 'caller_id' => '+255700000001'],
-                'wedding' => ['venue_name' => 'Ukumbi wa Mlimani', 'contact_person_name' => 'Mama Neema', 'dress_code' => 'Vazi rasmi'],
-                'messaging' => ['provider' => 'whatsapp_cloud', 'phone_number_id' => 'PNID1'],
-                'compliance' => ['calling_hours_start' => '00:00', 'calling_hours_end' => '23:59'],
-            ], $config),
-            'outreach_secrets' => $secrets + [
-                'whatsapp_token' => 'wa-token', 'whatsapp_app_secret' => 'wa-secret',
-                'twilio_sid' => 'AC123', 'twilio_token' => 'tw-token', 'anthropic_api_key' => 'sk-test',
-            ],
+            'outreach_config' => OutreachConfig::tenantPart($config),
         ]);
     }
 

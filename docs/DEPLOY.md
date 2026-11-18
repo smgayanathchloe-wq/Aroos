@@ -28,7 +28,7 @@ php artisan optimize                                 # config/route/view caches 
 
 ## 4. Environment
 
-Everything is optional except what the feature you switch on needs.
+Everything is optional except what the feature you switch on needs. Outreach credentials can instead be entered by the super admin under **Admin → AI Outreach**; saved values there win over `.env`.
 
 | Feature | Variables |
 |---|---|

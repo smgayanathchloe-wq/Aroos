@@ -8,23 +8,35 @@ The assistant (default name **Amani**) contacts pledgers on **WhatsApp, SMS or b
   - **Committee entry**: cash, M-Pesa, bank and so on, entered on the Pledges page or from the mobile app.
   - **"I already paid"** from a guest never changes money. It creates a *Verify claimed payment* task for the committee.
 
+## Who configures what
+
+| Super admin (Admin → AI Outreach), once for all weddings | Each wedding (AI Outreach → Settings) |
+|---|---|
+| AI provider and model, including your self-hosted Swahili model | On/off for this wedding |
+| The shared WhatsApp/SMS/call number (`messaging.phone_number_id`, `branding.whatsapp_number`, `branding.caller_id`) and assistant name | Committee name and default language |
+| All credentials: Meta, Twilio, AI keys, TTS, ClickPesa, WhatsApp verify token (encrypted in `settings`, falling back to `.env`) | Wedding details and FAQs the assistant may answer from |
+| Voice, pledge rules, calling hours, opt-out words, default templates | Message templates (Kiswahili and English); an empty box returns to the standard text |
+
+SMS goes out through the gateway set under Admin → Gateways & Payments.
+
+**One number for everyone.** A reply is matched to the wedding whose outreach contacted that phone most recently. A phone never contacted goes to the newest pledge carrying it. A number no wedding has is acknowledged and ignored. The AI then answers only from that wedding's data.
+
+## Platform setup (super admin, once)
+
+1. **Admin → AI Outreach → Credentials:** `whatsapp_token`, `whatsapp_app_secret`, `whatsapp_verify_token` (any string you choose), the AI key, and `clickpesa_*`.
+2. **Admin → AI Outreach → Configuration:** `messaging.phone_number_id`, `branding.whatsapp_number`, `branding.caller_id`, and `ai` (provider, model, `base_url` for a self-hosted model).
+3. **Register webhooks** with the providers. The URLs are on the same page.
+   - **Meta:** `/webhooks/whatsapp`, the same verify token, subscribed to `messages`.
+   - **Twilio messaging:** `/webhooks/twilio/messaging`.
+   - **ClickPesa:** `/webhooks/clickpesa`, with checksums enabled. ClickPesa has no sandbox, so every push moves real money.
+
 ## Add a new wedding (no code changes)
 
 1. **Create the wedding** in the app as usual (couple, date, venue).
 2. **Add pledgers** on *Pledges & Gifts*, by hand or by spreadsheet import. Each needs a phone number. Use amount 0 for people who have not pledged yet.
-3. **Record consent.** Go to *AI Outreach*, select the pledgers who agreed to be contacted, and click **Mark consent**. Nobody is contacted without it while `compliance.consent_required` is true.
-4. **Fill the config.** Go to *AI Outreach → Settings → Configuration* (JSON). Anything you leave out keeps its default or is taken from the wedding record.
-   - `branding`: `assistant_name`, `org_name`, `caller_id`, `whatsapp_number`, and `language` (`sw` is the default).
-   - `wedding`: `dress_code`, `venue_address`, `google_maps_link`, `gift_policy`, `contact_person_name` and `contact_person_phone`. `extra_faqs` holds the knowledge base.
-   - `pledge_rules`, `compliance` (calling hours, opt-out words), `message_templates.sw` and `message_templates.en`.
-   - The preview on the right shows the rendered messages and prompts for one of your pledgers.
-5. **Add credentials** under *Settings → Credentials*. They are stored encrypted, and an empty field falls back to the platform `.env` value.
-6. **Register numbers and webhooks** with the providers. The URLs are listed on the Settings page.
-   - **WhatsApp Cloud (Meta):** set `messaging.provider = whatsapp_cloud` and `messaging.phone_number_id`. Webhook URL is `/webhooks/whatsapp`, verify token `WHATSAPP_VERIFY_TOKEN`, subscribe to `messages`. Secrets: `whatsapp_token` and `whatsapp_app_secret`.
-   - **Twilio WhatsApp/SMS:** set `messaging.provider = twilio_whatsapp` and `branding.whatsapp_number`. Point the number's incoming-message webhook at `/webhooks/twilio/messaging`. Secrets: `twilio_sid` and `twilio_token`.
-   - **Voice (Twilio):** set `branding.caller_id` to a Twilio voice number. Call webhooks are generated per call, so there is nothing to register.
-   - **ClickPesa:** register `/webhooks/clickpesa` in the ClickPesa dashboard and **enable checksums**. Secrets: `clickpesa_client_id`, `clickpesa_api_key` and `clickpesa_checksum_key`. Events without a valid checksum are refused. ClickPesa has no sandbox, so every push moves real money.
-7. **Switch it on** by setting `"enabled": true` and saving. Then use *WhatsApp now* or *Call now* on one pledger, or select several and **Launch** a campaign.
+3. **Record consent.** Go to *AI Outreach*, select the pledgers who agreed to be contacted, and click **Mark consent**.
+4. **Fill in the wedding's settings** under *AI Outreach → Settings*: committee name, wedding details and FAQs, and any template changes. Check the preview, tick **Outreach is on** and save.
+5. **Start contacting.** Use *WhatsApp now* or *Call now* on one pledger, or select several and **Launch** a campaign.
 
 ## Swahili model and voice
 

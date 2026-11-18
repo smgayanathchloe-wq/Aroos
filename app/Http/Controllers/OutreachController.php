@@ -20,10 +20,11 @@ use Illuminate\Support\Str;
 /** Admin pages for AI pledge outreach. Every query is scoped to the wedding (tenant). */
 class OutreachController extends Controller
 {
-    private const SECRET_KEYS = [
-        'anthropic_api_key', 'openai_api_key', 'azure_openai_api_key', 'self_hosted_api_key',
-        'whatsapp_token', 'whatsapp_app_secret', 'twilio_sid', 'twilio_token', 'tts_api_key',
-        'clickpesa_client_id', 'clickpesa_api_key', 'clickpesa_checksum_key',
+    /** Wedding details the assistant may answer from, editable per wedding. */
+    private const WEDDING_FIELDS = [
+        'venue_address' => 'Venue address', 'google_maps_link' => 'Google Maps link', 'dress_code' => 'Dress code',
+        'rsvp_deadline' => 'RSVP deadline (YYYY-MM-DD)', 'gift_policy' => 'Gift policy', 'registry_link' => 'Gift registry link',
+        'contact_person_name' => 'Contact person', 'contact_person_phone' => 'Contact person phone',
     ];
 
     public function index(Request $request, Wedding $wedding, ContactPolicy $policy)
@@ -121,54 +122,61 @@ class OutreachController extends Controller
 
         return view('outreach.settings', [
             'wedding' => $wedding,
-            'configJson' => json_encode($config->data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            'secretKeys' => self::SECRET_KEYS,
-            'secretsSet' => array_keys(array_filter($wedding->outreach_secrets ?? [])),
+            'config' => $config,
+            'weddingFields' => self::WEDDING_FIELDS,
+            'templateKeys' => array_keys(OutreachConfig::defaults()['message_templates']['sw']),
             'previews' => $previews,
-            'voicePrompt' => $renderer->voiceSystemPrompt($sample, $lang),
             'messagingPrompt' => $renderer->messagingSystemPrompt($sample, $lang),
             'sampleName' => $sample->pledger_name,
-            'webhooks' => [
-                'WhatsApp Cloud (Meta)' => route('webhooks.whatsapp.cloud'),
-                'Twilio WhatsApp / SMS' => route('webhooks.twilio.messaging'),
-                'ClickPesa' => route('webhooks.clickpesa'),
-            ],
         ]);
     }
 
+    /** A wedding sets only its own details, on/off, language and message templates. */
     public function updateSettings(Request $request, Wedding $wedding)
     {
-        $request->validate(['config' => ['required', 'string']]);
-        $config = json_decode($request->input('config'), true);
-        if (! is_array($config)) {
-            return back()->withInput()->withErrors(['config' => 'The configuration is not valid JSON.']);
+        $templateKeys = array_keys(OutreachConfig::defaults()['message_templates']['sw']);
+        $data = $request->validate([
+            'enabled' => ['nullable', 'boolean'],
+            'org_name' => ['nullable', 'string', 'max:120'],
+            'language' => ['required', 'in:'.implode(',', OutreachConfig::LANGUAGES)],
+            'wedding' => ['nullable', 'array'],
+            'wedding.*' => ['nullable', 'string', 'max:500'],
+            'faqs' => ['nullable', 'array', 'max:50'],
+            'faqs.*.q' => ['nullable', 'string', 'max:300'],
+            'faqs.*.a' => ['nullable', 'string', 'max:1000', 'required_with:faqs.*.q'],
+            'templates' => ['nullable', 'array'],
+            'templates.*' => ['array'],
+            'templates.*.*' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $base = OutreachConfig::baseFor($wedding);
+        $edited = [
+            'enabled' => $request->boolean('enabled'),
+            'branding' => ['org_name' => ($data['org_name'] ?? null) ?: null, 'language' => $data['language']],
+            'wedding' => ['extra_faqs' => collect($data['faqs'] ?? [])->filter(fn ($f) => filled($f['q'] ?? null))
+                ->map(fn ($f) => ['q' => trim($f['q']), 'a' => trim($f['a'])])->values()->all()],
+            'message_templates' => [],
+        ];
+        foreach (self::WEDDING_FIELDS as $field => $label) {
+            $edited['wedding'][$field] = ($data['wedding'][$field] ?? null) ?: null;
         }
+        foreach (OutreachConfig::LANGUAGES as $lang) {
+            foreach ($templateKeys as $key) {
+                // Blank keeps the platform default.
+                $text = trim((string) ($data['templates'][$lang][$key] ?? ''));
+                $edited['message_templates'][$lang][$key] = $text !== '' ? $text : $base['message_templates'][$lang][$key];
+            }
+        }
+
+        $config = OutreachConfig::merge($base, $edited);
         if ($errors = OutreachConfig::validate($config)) {
             return back()->withInput()->withErrors(collect($errors)->map(fn ($m, $k) => $k.': '.implode(' ', $m))->values()->all());
         }
 
-        // Store only what differs from the defaults and the wedding record, so a
-        // later change to the wedding date or venue still flows through.
-        $base = OutreachConfig::for(tap(clone $wedding, fn ($w) => $w->outreach_config = null))->data;
-        $wedding->update(['outreach_config' => OutreachConfig::diff($base, $config)]);
+        // Store only what differs, so later platform or wedding-record changes still flow through.
+        $wedding->update(['outreach_config' => OutreachConfig::tenantPart(OutreachConfig::diff($base, $config))]);
 
         return back()->with('success', 'Outreach settings saved.');
-    }
-
-    public function updateSecrets(Request $request, Wedding $wedding)
-    {
-        $data = $request->validate(collect(self::SECRET_KEYS)->mapWithKeys(fn ($k) => [$k => ['nullable', 'string', 'max:2000']])->all());
-        $secrets = $wedding->outreach_secrets ?? [];
-        foreach (self::SECRET_KEYS as $key) {
-            if ($request->boolean("clear_$key")) {
-                unset($secrets[$key]);
-            } elseif (($data[$key] ?? '') !== '') {
-                $secrets[$key] = $data[$key]; // blank input keeps the stored value
-            }
-        }
-        $wedding->update(['outreach_secrets' => $secrets]);
-
-        return back()->with('success', 'Credentials saved.');
     }
 
     public function conversations(Wedding $wedding)
