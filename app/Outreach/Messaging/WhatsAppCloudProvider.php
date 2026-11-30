@@ -46,6 +46,63 @@ class WhatsAppCloudProvider implements MessagingProvider
         return $response->json('messages.0.id');
     }
 
+    /** Upload a file to Meta and return its media id (no public URL needed). */
+    public function uploadMedia(string $path, string $mime): string
+    {
+        $response = Http::withToken($this->token)->timeout(60)
+            ->attach('file', fopen($path, 'r'), basename($path), ['Content-Type' => $mime])
+            ->post(self::GRAPH."/{$this->phoneNumberId}/media", ['messaging_product' => 'whatsapp', 'type' => $mime]);
+        if ($response->failed() || ! $response->json('id')) {
+            throw new MessagingException('WhatsApp media upload failed ('.$response->status().'): '.mb_substr($response->body(), 0, 500));
+        }
+
+        return (string) $response->json('id');
+    }
+
+    /**
+     * Approved template message. Business-initiated messages outside the 24-hour
+     * window must be templates. $imageMediaId fills an IMAGE header; $bodyParams
+     * fill {{1}}, {{2}}… in order.
+     */
+    public function sendTemplate(string $to, string $name, string $language, ?string $imageMediaId, array $bodyParams): ?string
+    {
+        $components = [];
+        if ($imageMediaId) {
+            $components[] = ['type' => 'header', 'parameters' => [['type' => 'image', 'image' => ['id' => $imageMediaId]]]];
+        }
+        if ($bodyParams) {
+            $components[] = ['type' => 'body', 'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => mb_substr((string) $v, 0, 1000) ?: '-'], array_values($bodyParams))];
+        }
+
+        $response = Http::withToken($this->token)->timeout(20)->post(self::GRAPH."/{$this->phoneNumberId}/messages", [
+            'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => $to, 'type' => 'template',
+            'template' => ['name' => $name, 'language' => ['code' => $language], 'components' => $components],
+        ]);
+        if ($response->failed()) {
+            throw new MessagingException('WhatsApp Cloud error ('.$response->status().'): '.mb_substr($response->body(), 0, 500));
+        }
+
+        return $response->json('messages.0.id');
+    }
+
+    /** Delivery receipts: [{id, status, error}] from a webhook payload. */
+    public static function parseStatuses(array $payload): array
+    {
+        $out = [];
+        foreach ($payload['entry'] ?? [] as $entry) {
+            foreach ($entry['changes'] ?? [] as $change) {
+                foreach ($change['value']['statuses'] ?? [] as $s) {
+                    if (isset($s['id'], $s['status'])) {
+                        $e = $s['errors'][0] ?? null;
+                        $out[] = ['id' => $s['id'], 'status' => $s['status'], 'error' => $e ? trim(($e['code'] ?? '').' '.($e['title'] ?? '').' '.($e['error_data']['details'] ?? '')) : null];
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
     public static function verifySignature(Request $request, ?string $appSecret): bool
     {
         $header = (string) $request->header('X-Hub-Signature-256');

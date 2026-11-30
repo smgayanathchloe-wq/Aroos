@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Webhooks;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\HandleInboundMessage;
+use App\Models\InvitationDelivery;
 use App\Models\WebhookReceipt;
 use App\Outreach\Messaging\InboundMessage;
 use App\Outreach\Messaging\TwilioMessagingProvider;
@@ -39,6 +40,10 @@ class WhatsAppWebhookController extends Controller
 
         foreach (WhatsAppCloudProvider::parse($request->json()->all()) as $message) {
             $this->route('whatsapp_cloud', $message);
+        }
+        // Delivery receipts for invitation cards (sent → delivered → read, or failed).
+        foreach (WhatsAppCloudProvider::parseStatuses($request->json()->all()) as $s) {
+            InvitationDelivery::where('provider_message_id', $s['id'])->first()?->applyStatus($s['status'], $s['error']);
         }
 
         return response('', 200); // statuses and unknown senders are acknowledged, not retried

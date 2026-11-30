@@ -20,6 +20,7 @@
                     ['guests.index', 'Guests', '👥'],
                     ['seating.index', 'Seating', '🪑'],
                     ['floorplan.index', 'Floor Plan', '📐'],
+                    ['invitations.index', 'Invitation Cards', '💌'],
                     ['checkin.index', 'Check-in & QR', '🎫'],
                     ['vendors.index', 'Vendors', '🤝'],
                     ['crew.index', 'Wedding Crew', '🧑‍🤝‍🧑'],

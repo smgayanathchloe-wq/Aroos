@@ -16,6 +16,7 @@
         <p class="text-xs text-muted mb-3">
             <code>ai</code>: provider (<code>anthropic</code>, <code>openai</code>, <code>azure_openai</code>, <code>self_hosted</code>), model, base_url.
             <code>messaging</code>: provider (<code>whatsapp_cloud</code>, <code>twilio_whatsapp</code>, <code>sms</code>) and <code>phone_number_id</code>.
+            Invitation cards by WhatsApp: <code>invitation_template</code> (an approved Meta template with an <b>Image</b> header and body variables @{{1}} guest, @{{2}} couple, @{{3}} date, @{{4}} card link) and <code>invitation_template_language</code> (e.g. <code>en</code>, <code>sw</code>).
             <code>branding</code>: assistant name, <code>whatsapp_number</code>, <code>caller_id</code>.
             Also <code>voice</code>, <code>pledge_rules</code>, <code>compliance</code> and default <code>message_templates</code>.
             SMS uses the gateway under <a href="{{ route('admin.settings') }}" class="text-gold hover:underline">Gateways & Payments</a>.

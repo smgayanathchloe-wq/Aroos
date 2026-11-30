@@ -5,8 +5,11 @@
 @section('content')
 <div class="mb-8">
     <p class="eyebrow">Communications</p>
-    <h1 class="font-serif text-3xl mt-1 text-inktext">Messages & Reminders</h1>
-    <p class="text-sm text-muted mt-2 max-w-2xl">Send SMS or email to exactly the right people: guests by RSVP or attendance, pledgers with balances, vendors, the wedding crew, or one specific person. Placeholders: <code class="text-gold">{name}</code> <code class="text-gold">{couple}</code> <code class="text-gold">{date}</code> <code class="text-gold">{venue}</code> <code class="text-gold">{table}</code> <code class="text-gold">{rsvp_link}</code> <code class="text-gold">{amount}</code> <code class="text-gold">{balance}</code> <code class="text-gold">{team}</code></p>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="font-serif text-3xl mt-1 text-inktext">Messages & Reminders</h1>
+        <a href="{{ route('reminders.deliveries', $wedding) }}" class="btn-ghost text-xs">📊 Delivery history (sent & failed)</a>
+    </div>
+    <p class="text-sm text-muted mt-2 max-w-2xl">Send SMS or email to exactly the right people: guests by RSVP or attendance, pledgers with balances, vendors, the wedding crew, or one specific person. Placeholders: <code class="text-gold">{name}</code> <code class="text-gold">{couple}</code> <code class="text-gold">{date}</code> <code class="text-gold">{venue}</code> <code class="text-gold">{table}</code> <code class="text-gold">{rsvp_link}</code> <code class="text-gold">{invitation_link}</code> (guest's card with entrance QR) <code class="text-gold">{amount}</code> <code class="text-gold">{balance}</code> <code class="text-gold">{team}</code></p>
 </div>
 
 <div class="card p-6 mb-8">
@@ -21,6 +24,7 @@
                 <option value="pledgers">To: Pledgers (michango)</option>
                 <option value="vendors">To: Vendors</option>
                 <option value="crew">To: Wedding crew</option>
+                <option value="selected">To: Choose people by name</option>
                 <option value="person">To: A specific person</option>
             </select>
             <select name="channel" class="lux-input">
@@ -50,8 +54,8 @@
         <div id="aud-pledgers" class="aud-panel rounded-lg p-4" style="display:none; background:#FAF7F2; border:1px solid #F0E9DC;">
             <p class="text-xs text-muted mb-2">Pledgers with status:</p>
             <div class="flex flex-wrap gap-4">
-                @foreach(['pledged' => 'Pledged (nothing paid)', 'partial' => 'Partially paid', 'fulfilled' => 'Fulfilled (say thanks!)'] as $v => $l)
-                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="target_pledge_statuses[]" value="{{ $v }}" @checked($v !== 'fulfilled') class="accent-[#B08D57]"> {{ $l }}</label>
+                @foreach(['none' => 'Not pledged yet (amount 0)', 'pledged' => 'Pledged (nothing paid)', 'partial' => 'Partially paid', 'fulfilled' => 'Fulfilled (say thanks!)'] as $v => $l)
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="target_pledge_statuses[]" value="{{ $v }}" @checked(in_array($v, ['pledged', 'partial'])) class="accent-[#B08D57]"> {{ $l }}</label>
                 @endforeach
             </div>
         </div>
@@ -72,6 +76,51 @@
         <div id="aud-crew" class="aud-panel rounded-lg p-4" style="display:none; background:#FAF7F2; border:1px solid #F0E9DC;">
             <p class="text-xs text-muted">Sends to every crew member with a phone/email. {{ $wedding->crewTeams->flatMap->members->count() }} members across {{ $wedding->crewTeams->count() }} teams. Use <code class="text-gold">{team}</code> in your message.</p>
         </div>
+
+        {{-- Choose people panel --}}
+        @php $typeLabels = ['guest' => 'Guests', 'pledge' => 'Pledgers', 'vendor' => 'Vendors', 'crew' => 'Crew']; @endphp
+        <div id="aud-selected" class="aud-panel rounded-lg p-4" style="display:none; background:#FAF7F2; border:1px solid #F0E9DC;">
+            <div class="flex flex-wrap items-center gap-2 mb-3">
+                <input type="search" id="people-search" placeholder="Search name or phone…" class="lux-input flex-1 min-w-48" aria-label="Search people">
+                <select id="people-type" class="lux-input w-40" aria-label="Show group">
+                    <option value="">Everyone</option>
+                    @foreach($typeLabels as $t => $l)<option value="{{ $t }}">{{ $l }}</option>@endforeach
+                </select>
+                <button type="button" id="people-all" class="btn-ghost text-xs">Select shown</button>
+                <button type="button" id="people-none" class="btn-ghost text-xs">Clear shown</button>
+            </div>
+            <p class="text-xs text-muted mb-2"><strong id="people-count" class="text-inktext">0</strong> selected · tick names one by one, or filter a group and press <em>Select shown</em>. Someone picked twice (e.g. guest and pledger) gets one message.</p>
+            <div class="max-h-80 overflow-y-auto rounded border bg-white" style="border-color:#F0E9DC;" id="people-list">
+                @forelse($people as $p)
+                    <label class="person-row flex items-center gap-3 px-3 py-2 text-sm border-b last:border-0 cursor-pointer hover:bg-[#FAF7F2]" style="border-color:#F4EDE3;"
+                           data-type="{{ $p['type'] }}" data-search="{{ mb_strtolower($p['name'].' '.$p['phone'].' '.$p['email'].' '.$p['detail']) }}">
+                        <input type="checkbox" name="people[]" value="{{ $p['key'] }}" @checked(in_array($p['key'], old('people', []), true)) class="accent-[#B08D57]">
+                        <span class="flex-1 min-w-0 truncate">{{ $p['name'] }} <span class="text-xs text-muted">· {{ $typeLabels[$p['type']] }}{{ $p['detail'] ? ' · '.$p['detail'] : '' }}</span></span>
+                        <span class="text-xs {{ $p['phone'] ? 'text-muted' : 'text-red-400' }}">{{ $p['phone'] ?: 'no phone' }}</span>
+                    </label>
+                @empty
+                    <p class="px-3 py-6 text-sm text-muted text-center">No guests, pledgers, vendors or crew yet.</p>
+                @endforelse
+            </div>
+        </div>
+        <script>
+        (() => {
+            const rows = [...document.querySelectorAll('#people-list .person-row')];
+            const search = document.getElementById('people-search'), type = document.getElementById('people-type'), count = document.getElementById('people-count');
+            const shown = () => rows.filter(r => r.style.display !== 'none');
+            const recount = () => count.textContent = rows.filter(r => r.querySelector('input').checked).length;
+            const filter = () => {
+                const q = search.value.trim().toLowerCase(), t = type.value;
+                rows.forEach(r => r.style.display = (!t || r.dataset.type === t) && (!q || r.dataset.search.includes(q)) ? '' : 'none');
+            };
+            search.addEventListener('input', filter);
+            type.addEventListener('change', filter);
+            document.getElementById('people-all').addEventListener('click', () => { shown().forEach(r => r.querySelector('input').checked = true); recount(); });
+            document.getElementById('people-none').addEventListener('click', () => { shown().forEach(r => r.querySelector('input').checked = false); recount(); });
+            document.getElementById('people-list').addEventListener('change', recount);
+            recount();
+        })();
+        </script>
 
         {{-- Person panel --}}
         <div id="aud-person" class="aud-panel rounded-lg p-4" style="display:none; background:#FAF7F2; border:1px solid #F0E9DC;">
@@ -95,18 +144,27 @@
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <h3 class="font-serif text-lg text-inktext">{{ $reminder->name }}</h3>
-                        <span class="text-xs px-2.5 py-0.5 rounded-full" style="background:rgba(176,141,87,.12); color:#8a6d3f;">To: {{ ucfirst($reminder->audience ?? 'guests') }}</span>
+                        <span class="text-xs px-2.5 py-0.5 rounded-full" style="background:rgba(176,141,87,.12); color:#8a6d3f;">To: {{ $reminder->audience === 'selected' ? count($reminder->audience_filter['people'] ?? []).' chosen people' : ucfirst($reminder->audience ?? 'guests') }}</span>
                         <span class="text-xs px-2.5 py-0.5 rounded-full border" style="border-color:#E8E2D9; color:#8A7E6F;">{{ strtoupper($reminder->channel) }}</span>
                         @if($reminder->status === 'sent')
                             <span class="text-xs text-gold">Sent {{ $reminder->sent_at->format('M j, H:i') }}</span>
                         @endif
                     </div>
                     <p class="text-sm text-muted mt-1 max-w-xl truncate">{{ $reminder->subject ?: $reminder->body }}</p>
-                    <p class="text-xs text-muted mt-1">{{ $reminder->logs_count }} deliveries logged</p>
+                    <p class="text-xs mt-1">
+                        <span class="text-green-800">{{ $reminder->sent_count }} sent</span>
+                        @if($reminder->failed_count) · <a href="{{ route('reminders.deliveries', [$wedding, 'reminder' => $reminder->id, 'status' => 'failed']) }}" class="text-red-600 underline">{{ $reminder->failed_count }} failed</a>@endif
+                        @if($reminder->skipped_count) · <a href="{{ route('reminders.deliveries', [$wedding, 'reminder' => $reminder->id, 'status' => 'skipped']) }}" class="text-amber-700 underline">{{ $reminder->skipped_count }} no phone/email</a>@endif
+                    </p>
                 </div>
                 <div class="flex items-center gap-2">
                     <a href="{{ route('reminders.preview', [$wedding, $reminder]) }}" class="btn-ghost text-xs">Preview recipients</a>
-                    <a href="{{ route('reminders.logs', [$wedding, $reminder]) }}" class="btn-ghost text-xs">Logs</a>
+                    <a href="{{ route('reminders.deliveries', [$wedding, 'reminder' => $reminder->id]) }}" class="btn-ghost text-xs">Deliveries</a>
+                    @if($reminder->failed_count)
+                        <form method="POST" action="{{ route('reminders.retry', [$wedding, $reminder]) }}" onsubmit="return confirm('Send again to the {{ $reminder->failed_count }} failed recipient(s)?')">@csrf
+                            <button class="btn-ghost text-xs text-red-600">Retry failed</button>
+                        </form>
+                    @endif
                     <form method="POST" action="{{ route('reminders.send', [$wedding, $reminder]) }}" onsubmit="return confirm('Send now to all matching recipients?')">
                         @csrf
                         <button class="btn-gold text-xs">Send now</button>

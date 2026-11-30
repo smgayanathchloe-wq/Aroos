@@ -222,6 +222,8 @@ class OutreachConfig
             'voice.tts_url' => ['nullable', 'url', 'required_if:voice.tts,http'],
             'voice.retry_no_answer' => ['sometimes', 'integer', 'between:0,3'],
             'messaging.provider' => ['sometimes', 'in:'.implode(',', self::MESSAGING_PROVIDERS)],
+            'messaging.invitation_template' => ['nullable', 'regex:/^[a-z0-9_]{1,512}$/'],
+            'messaging.invitation_template_language' => ['sometimes', 'regex:/^[a-z]{2,3}(_[A-Z]{2})?$/'],
             'pledge_rules.currency' => ['sometimes', 'string', 'max:8'],
             'pledge_rules.ask_if_no_pledge' => ['sometimes', 'boolean'],
             'pledge_rules.min_days_before_wedding_for_promise' => ['sometimes', 'integer', 'between:0,60'],
@@ -298,6 +300,10 @@ class OutreachConfig
                 'provider' => 'whatsapp_cloud',
                 'phone_number_id' => null,   // WhatsApp Cloud API phone number id
                 'interactive' => true,
+                // Approved Meta template for invitation cards: IMAGE header, body {{1}} guest,
+                // {{2}} couple, {{3}} date, {{4}} card link. Null = card sending off.
+                'invitation_template' => null,
+                'invitation_template_language' => 'en',
             ],
             'pledge_rules' => [
                 'currency' => 'TZS',

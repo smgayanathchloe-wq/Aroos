@@ -17,6 +17,7 @@
             @endforeach
         </select>
         <button class="btn-ghost">Search</button>
+        <a href="{{ route('guests.import.index', $wedding) }}" class="btn-ghost whitespace-nowrap">Import Excel / CSV</a>
     </form>
 </div>
 

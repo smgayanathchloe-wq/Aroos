@@ -61,9 +61,7 @@ class PledgeImporter
     public function preview(string $path): array
     {
         try {
-            $raw = XlsxReader::looksLikeXlsx($path)
-                ? (new XlsxReader)->toRows($path)
-                : $this->readDelimited($path);
+            $raw = SpreadsheetRows::read($path);
         } catch (\Throwable $e) {
             return ['rows' => [], 'headers' => [], 'errors' => ['Could not read the file: '.$e->getMessage()]];
         }
@@ -187,42 +185,6 @@ class PledgeImporter
         }
 
         return 'n:'.Str::lower(trim($row['name']));
-    }
-
-    /**
-     * Read a delimited text file into raw rows.
-     *
-     * @return array<int, array<int, string>>
-     */
-    private function readDelimited(string $path): array
-    {
-        $handle = fopen($path, 'r');
-
-        if ($handle === false) {
-            throw new \RuntimeException('could not open the uploaded file');
-        }
-
-        // Strip a UTF-8 BOM if Excel added one, otherwise the first header
-        // never matches its alias and the whole file looks unmapped.
-        $bom = fread($handle, 3);
-        if ($bom !== "\xEF\xBB\xBF") {
-            rewind($handle);
-        }
-
-        $delimiter = $this->detectDelimiter($path);
-        $rows = [];
-
-        while (($line = fgetcsv($handle, 0, $delimiter)) !== false) {
-            if ($line === [null]) {
-                continue;
-            }
-
-            $rows[] = array_map(fn ($v) => (string) $v, $line);
-        }
-
-        fclose($handle);
-
-        return $rows;
     }
 
     /**
@@ -584,23 +546,5 @@ class PledgeImporter
         }
 
         return $map;
-    }
-
-    /** Guess the delimiter so tab- and semicolon-separated exports work too. */
-    private function detectDelimiter(string $path): string
-    {
-        $line = (string) file_get_contents($path, false, null, 0, 4096);
-        $firstLine = strtok($line, "\n") ?: '';
-
-        $counts = [
-            ',' => substr_count($firstLine, ','),
-            ';' => substr_count($firstLine, ';'),
-            "\t" => substr_count($firstLine, "\t"),
-        ];
-
-        arsort($counts);
-        $best = array_key_first($counts);
-
-        return $counts[$best] > 0 ? $best : ',';
     }
 }

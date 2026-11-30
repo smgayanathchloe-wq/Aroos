@@ -10,6 +10,7 @@
         <p class="text-sm text-muted mt-2 max-w-2xl">Print or share each guest's QR card. At the door, an usher scans the card — the guest is checked in instantly and marked as inside the hall.</p>
     </div>
     <div class="flex gap-2">
+        <a href="{{ route('checkin.scanner', $wedding) }}" class="btn-gold">📷 Scan at door</a>
         <a href="{{ route('checkin.cards', $wedding) }}" class="btn-gold">Print all cards</a>
         <a href="{{ route('checkin.print', [$wedding, 'filter' => 'all']) }}" class="btn-ghost">Print guest list</a>
     </div>

@@ -55,6 +55,9 @@ class Wedding extends Model
     public function pledges(): HasMany { return $this->hasMany(Pledge::class); }
     public function contributions(): HasMany { return $this->hasMany(Contribution::class); }
     public function reminders(): HasMany { return $this->hasMany(Reminder::class); }
+    public function invitationDesigns(): HasMany { return $this->hasMany(InvitationDesign::class); }
+    public function invitationDeliveries(): HasMany { return $this->hasMany(InvitationDelivery::class); }
+    public function invitationImports(): HasMany { return $this->hasMany(InvitationImport::class); }
     public function storagePlan(): HasOne { return $this->hasOne(StoragePlan::class); }
     public function subscriptions(): HasMany { return $this->hasMany(WeddingSubscription::class); }
     public function conversations(): HasMany { return $this->hasMany(Conversation::class); }

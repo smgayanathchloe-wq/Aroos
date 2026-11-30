@@ -68,6 +68,42 @@ class CheckinController extends Controller
         return redirect()->route('public.checkin.scan', [$slug, $token]);
     }
 
+    /** Usher's door scanner (camera). */
+    public function scanner(Wedding $wedding)
+    {
+        return view('checkin.scanner', compact('wedding'));
+    }
+
+    /**
+     * Check in by scanned code: accepts the full QR link or the bare token.
+     * Never checks a guest in twice; reports who it was either way.
+     */
+    public function scanToken(Request $request, Wedding $wedding)
+    {
+        $code = trim((string) $request->validate(['code' => 'required|string|max:500'])['code']);
+        $token = preg_match('~/checkin/([A-Za-z0-9]+)/?(?:[?#].*)?$~', $code, $m) ? $m[1] : $code;
+
+        $guest = $wedding->guests()->with('seatingTable')->where('checkin_token', $token)->first();
+        if (! $guest) {
+            return response()->json(['status' => 'unknown', 'message' => 'Not a guest of this wedding.'], 404);
+        }
+
+        $already = $guest->isCheckedIn();
+        if (! $already) {
+            $guest->update(['checked_in_at' => now(), 'checked_in_count' => $guest->party_count]);
+        }
+
+        return response()->json([
+            'status' => $already ? 'already' : 'checked_in',
+            'name' => $guest->fullName(),
+            'party' => $guest->party_count,
+            'table' => $guest->seatingTable?->name,
+            'seats' => $guest->seat_numbers,
+            'at' => $guest->checked_in_at->format('H:i'),
+            'rsvp' => $guest->rsvp_status,
+        ]);
+    }
+
     public function undo(Wedding $wedding, Guest $guest)
     {
         abort_unless($guest->wedding_id === $wedding->id, 404);

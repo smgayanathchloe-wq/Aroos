@@ -13,7 +13,10 @@ use App\Http\Controllers\CollaboratorController;
 use App\Http\Controllers\CrewController;
 use App\Http\Controllers\FloorPlanController;
 use App\Http\Controllers\GuestController;
+use App\Http\Controllers\GuestImportController;
 use App\Http\Controllers\InspirationController;
+use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\InvitationDeliveryController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MemoryController;
 use App\Http\Controllers\MenuController;
@@ -239,6 +242,10 @@ Route::middleware('auth')->group(function () {
         Route::put('/guests/{guest}', [GuestController::class, 'update'])->name('guests.update');
         Route::delete('/guests/{guest}', [GuestController::class, 'destroy'])->name('guests.destroy');
         Route::get('/guests/print', [GuestController::class, 'printList'])->name('guests.print');
+        Route::get('/guests/import', [GuestImportController::class, 'index'])->name('guests.import.index');
+        Route::post('/guests/import/preview', [GuestImportController::class, 'preview'])->name('guests.import.preview');
+        Route::post('/guests/import', [GuestImportController::class, 'store'])->name('guests.import.store');
+        Route::get('/guests/import/template', [GuestImportController::class, 'template'])->name('guests.import.template');
 
         // Seating
         Route::get('/seating', [SeatingController::class, 'index'])->name('seating.index');
@@ -261,6 +268,27 @@ Route::middleware('auth')->group(function () {
         Route::post('/checkin/{guest}/manual', [CheckinController::class, 'manual'])->name('checkin.manual');
         Route::post('/checkin/{guest}/undo', [CheckinController::class, 'undo'])->name('checkin.undo');
         Route::get('/checkin/print', [CheckinController::class, 'printList'])->name('checkin.print');
+        Route::get('/checkin/scanner', [CheckinController::class, 'scanner'])->name('checkin.scanner');
+        Route::post('/checkin/scan', [CheckinController::class, 'scanToken'])->middleware('throttle:240,1')->name('checkin.scan');
+
+        // Invitation cards (designer, print/PDF, WhatsApp)
+        Route::get('/invitations', [InvitationController::class, 'index'])->name('invitations.index');
+        Route::post('/invitations', [InvitationController::class, 'store'])->name('invitations.store');
+        Route::post('/invitations/assets', [InvitationController::class, 'upload'])->middleware('throttle:60,1')->name('invitations.upload');
+        Route::post('/invitations/whatsapp/{guest}', [InvitationController::class, 'whatsapp'])->name('invitations.whatsapp');
+        Route::get('/invitations/{design}/edit', [InvitationController::class, 'edit'])->name('invitations.edit');
+        Route::get('/invitations/{design}/import', [InvitationController::class, 'import'])->name('invitations.import');
+        Route::post('/invitations/extract', [InvitationController::class, 'extract'])->middleware('throttle:30,1')->name('invitations.extract');
+        Route::put('/invitations/{design}', [InvitationController::class, 'update'])->name('invitations.update');
+        Route::patch('/invitations/{design}', [InvitationController::class, 'settings'])->name('invitations.settings');
+        Route::delete('/invitations/{design}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
+        Route::get('/invitations/{design}/print', [InvitationController::class, 'print'])->name('invitations.print');
+        Route::get('/invitations/{design}/send', [InvitationDeliveryController::class, 'show'])->name('invitations.send');
+        Route::post('/invitations/{design}/send/{guest}', [InvitationDeliveryController::class, 'store'])->middleware('throttle:120,1')->name('invitations.send.guest');
+        Route::get('/invitations/deliveries/status', [InvitationDeliveryController::class, 'status'])->name('invitations.deliveries.status');
+        Route::post('/invitations/deliveries/{delivery}/retry', [InvitationDeliveryController::class, 'retry'])->name('invitations.deliveries.retry');
+        Route::post('/invitations/{design}/imports', [InvitationController::class, 'storeImport'])->name('invitations.imports.store');
+        Route::post('/invitations/{design}/template', [InvitationController::class, 'publishTemplate'])->name('invitations.template');
 
         // Vendors
         Route::get('/vendors', [VendorController::class, 'index'])->name('vendors.index');
@@ -348,6 +376,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/reminders/{reminder}/preview', [ReminderController::class, 'preview'])->name('reminders.preview');
         Route::post('/reminders/{reminder}/send', [ReminderController::class, 'send'])->name('reminders.send');
         Route::get('/reminders/{reminder}/logs', [ReminderController::class, 'logs'])->name('reminders.logs');
+        Route::post('/reminders/{reminder}/retry', [ReminderController::class, 'retry'])->name('reminders.retry');
+        Route::get('/messages/deliveries', [ReminderController::class, 'deliveries'])->name('reminders.deliveries');
 
         // Collaborators
         Route::get('/collaborators', [CollaboratorController::class, 'index'])->name('collaborators.index');

@@ -50,9 +50,9 @@
             <div><label class="text-xs text-muted block mb-1.5">Sprint SMS Base URL</label><input name="sprint_base_url" value="{{ $settings['sprint_base_url'] ?? '' }}" placeholder="https://api.tanzaniasms.co.tz" class="lux-input"></div>
             <div><label class="text-xs text-muted block mb-1.5">API ID</label><input name="sprint_api_id" value="{{ $settings['sprint_api_id'] ?? '' }}" class="lux-input"></div>
             <div><label class="text-xs text-muted block mb-1.5">API Password {{ ($settings['sprint_api_password'] ?? '') ? '(saved)' : '' }}</label><input name="sprint_api_password" type="password" class="lux-input"></div>
-            <div><label class="text-xs text-muted block mb-1.5">Sender ID</label><input name="sprint_sender_id" value="{{ $settings['sprint_sender_id'] ?? '' }}" placeholder="PATOO" class="lux-input"></div>
-            <div><label class="text-xs text-muted block mb-1.5">SMS Type</label><input name="sprint_sms_type" value="{{ $settings['sprint_sms_type'] ?? 'T' }}" placeholder="T" class="lux-input"></div>
-            <div><label class="text-xs text-muted block mb-1.5">Encoding</label><input name="sprint_encoding" value="{{ $settings['sprint_encoding'] ?? 'T' }}" placeholder="T" class="lux-input"></div>
+            <div><label class="text-xs text-muted block mb-1.5">Sender ID</label><input name="sprint_sender_id" value="{{ $settings['sprint_sender_id'] ?? '' }}" placeholder="SPRINT" class="lux-input"></div>
+            <div><label class="text-xs text-muted block mb-1.5">SMS Type</label><select name="sprint_sms_type" class="lux-input">@foreach(['T' => 'T — Transactional', 'P' => 'P — Promotional'] as $v => $l)<option value="{{ $v }}" @selected(($settings['sprint_sms_type'] ?? 'T') === $v)>{{ $l }}</option>@endforeach</select></div>
+            <div><label class="text-xs text-muted block mb-1.5">Encoding</label><select name="sprint_encoding" class="lux-input">@foreach(['T' => 'T — Text', 'U' => 'U — Unicode', 'FS' => 'FS — Flash', 'UFS' => 'UFS — Unicode flash'] as $v => $l)<option value="{{ $v }}" @selected(($settings['sprint_encoding'] ?? 'T') === $v)>{{ $l }}</option>@endforeach</select></div>
         </div>
     </div>
 

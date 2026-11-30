@@ -74,6 +74,7 @@ class AdminController extends Controller
             'beem_api_key', 'beem_secret_key',
             'twilio_sid', 'twilio_token', 'twilio_from',
             'at_username', 'at_api_key',
+            'sprint_base_url', 'sprint_api_id', 'sprint_api_password', 'sprint_sender_id', 'sprint_sms_type', 'sprint_encoding',
             'mail_driver', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password', 'smtp_encryption', 'mail_from_address', 'mail_from_name',
             'payment_mpesa_enabled', 'payment_mpesa_name', 'payment_mpesa_number',
             'payment_bank_enabled', 'payment_bank_name', 'payment_bank_account', 'payment_bank_account_name',
@@ -92,7 +93,7 @@ class AdminController extends Controller
     public function saveSettings(Request $request)
     {
         $data = $request->validate([
-            'sms_driver' => ['required', 'in:none,beem,twilio,africastalking'],
+            'sms_driver' => ['required', 'in:none,beem,twilio,africastalking,sprint'],
             'sms_sender_id' => ['nullable', 'string', 'max:20'],
             'beem_api_key' => ['nullable', 'string'],
             'beem_secret_key' => ['nullable', 'string'],
@@ -101,6 +102,12 @@ class AdminController extends Controller
             'twilio_from' => ['nullable', 'string'],
             'at_username' => ['nullable', 'string'],
             'at_api_key' => ['nullable', 'string'],
+            'sprint_base_url' => ['nullable', 'url', 'max:255'],
+            'sprint_api_id' => ['nullable', 'string', 'max:100'],
+            'sprint_api_password' => ['nullable', 'string', 'max:255'],
+            'sprint_sender_id' => ['nullable', 'string', 'max:11'],
+            'sprint_sms_type' => ['nullable', 'in:P,T'],
+            'sprint_encoding' => ['nullable', 'in:T,U,FS,UFS'],
             'mail_driver' => ['required', 'in:log,smtp'],
             'smtp_host' => ['nullable', 'string'],
             'smtp_port' => ['nullable', 'integer'],
@@ -128,7 +135,7 @@ class AdminController extends Controller
         }
 
         // Don't blank out stored secrets when the field is left empty.
-        foreach (['beem_secret_key', 'twilio_token', 'at_api_key', 'smtp_password', 'payment_stripe_secret'] as $secret) {
+        foreach (['beem_secret_key', 'twilio_token', 'at_api_key', 'sprint_api_password', 'smtp_password', 'payment_stripe_secret'] as $secret) {
             if (empty($data[$secret])) {
                 unset($data[$secret]);
             }

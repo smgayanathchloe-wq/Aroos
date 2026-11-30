@@ -49,7 +49,21 @@ class PublicSiteController extends Controller
     public function invitation(string $slug, string $token)
     {
         $wedding = Wedding::where('slug', $slug)->firstOrFail();
-        $guest = Guest::where('wedding_id', $wedding->id)->where('invite_token', $token)->firstOrFail();
+        $guest = Guest::where('wedding_id', $wedding->id)->where('invite_token', $token)->with('seatingTable')->firstOrFail();
+
+        // The designed card (with the guest's entrance QR) once the couple has made one.
+        $design = $wedding->invitationDesigns()->where('is_primary', true)->first();
+        if ($design) {
+            if (! $guest->checkin_token) {
+                $guest->update(['checkin_token' => \Illuminate\Support\Str::random(48)]);
+            }
+
+            return view('invitations.public', [
+                'wedding' => $wedding, 'guest' => $guest, 'card' => $design->card(),
+                'values' => \App\Invitations\Design::values($wedding, $design->design, $guest),
+                'qr' => route('public.checkin.scan', [$wedding->slug, $guest->checkin_token]),
+            ]);
+        }
 
         return view('public.invitation', compact('wedding', 'guest'));
     }
